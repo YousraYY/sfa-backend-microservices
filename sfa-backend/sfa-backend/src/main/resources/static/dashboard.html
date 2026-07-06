@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SFA - Security Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #0f172a; color: #e2e8f0; padding: 20px; }
+        .header { background: #1e293b; padding: 20px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #334155; }
+        .header h1 { font-size: 24px; color: #f8fafc; }
+        .header p { color: #94a3b8; margin-top: 5px; }
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 20px; }
+        .card { background: #1e293b; padding: 20px; border-radius: 12px; border: 1px solid #334155; text-align: center; }
+        .card .number { font-size: 36px; font-weight: bold; }
+        .card .label { color: #94a3b8; margin-top: 5px; }
+        .threat-low { color: #22c55e; }
+        .threat-medium { color: #eab308; }
+        .threat-high { color: #ef4444; }
+        table { width: 100%; background: #1e293b; border-radius: 12px; overflow: hidden; border-collapse: collapse; }
+        th { background: #334155; padding: 12px 16px; text-align: left; font-size: 12px; text-transform: uppercase; color: #94a3b8; }
+        td { padding: 12px 16px; border-bottom: 1px solid #334155; }
+        tr:hover { background: #263348; }
+        .severity-LOW { color: #22c55e; }
+        .severity-MEDIUM { color: #eab308; }
+        .severity-HIGH { color: #f97316; }
+        .severity-CRITICAL { color: #ef4444; font-weight: bold; }
+        .event-LOGIN_SUCCESS { color: #22c55e; }
+        .event-LOGIN_FAILURE { color: #ef4444; }
+        .event-ACCESS_DENIED { color: #f97316; }
+        .event-RATE_LIMIT_HIT { color: #ef4444; }
+        .section-title { font-size: 18px; margin-bottom: 15px; color: #f8fafc; }
+        .login-box { background: #1e293b; padding: 30px; border-radius: 12px; max-width: 400px; margin: 100px auto; text-align: center; }
+        .login-box input { width: 100%; padding: 10px; margin: 10px 0; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; }
+        .login-box button { width: 100%; padding: 12px; background: #3b82f6; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; }
+        .login-box button:hover { background: #2563eb; }
+        .hidden { display: none; }
+        .logout { float: right; background: #ef4444; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; }
+        #toast { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: 8px; color: #fff; display: none; z-index: 999; }
+    </style>
+</head>
+<body>
+<!-- Login Screen -->
+<div id="loginScreen" class="login-box">
+    <h2>🔐 SFA Security Dashboard</h2>
+    <p style="color:#94a3b8; margin-bottom:20px;">Réservé aux managers</p>
+    <input type="text" id="username" placeholder="Username" value="manager1">
+    <input type="password" id="password" placeholder="Password" value="1234">
+    <button onclick="login()">Se connecter</button>
+    <p id="loginError" style="color:#ef4444; margin-top:10px;"></p>
+</div>
+
+<!-- Dashboard -->
+<div id="dashboard" class="hidden">
+    <div class="header">
+        <button class="logout" onclick="logout()">🚪 Déconnexion</button>
+        <h1>🛡️ Security Operations Center</h1>
+        <p>Tableau de bord de sécurité — SFA Platform</p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="number" id="threatLevel">-</div>
+            <div class="label">Niveau de Menace</div>
+        </div>
+        <div class="card">
+            <div class="number" style="color:#ef4444;" id="loginFailures">-</div>
+            <div class="label">Échecs de connexion (24h)</div>
+        </div>
+        <div class="card">
+            <div class="number" style="color:#f97316;" id="accessDenied">-</div>
+            <div class="label">Accès refusés (24h)</div>
+        </div>
+        <div class="card">
+            <div class="number" style="color:#eab308;" id="rateLimitHits">-</div>
+            <div class="label">Rate Limits (24h)</div>
+        </div>
+    </div>
+
+    <h2 class="section-title">📋 Événements récents (24h)</h2>
+    <table>
+        <thead>
+        <tr><th>Heure</th><th>Type</th><th>Utilisateur</th><th>IP</th><th>Détails</th><th>Sévérité</th></tr>
+        </thead>
+        <tbody id="eventsTable"></tbody>
+    </table>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    let token = '';
+
+    function showToast(msg, color = '#22c55e') {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.style.background = color;
+        t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 3000);
+    }
+
+    async function login() {
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        try {
+            const res = await fetch('http://localhost:8081/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            if (data.access_token) {
+                token = data.access_token;
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                document.getElementById('loginError').textContent = '';
+                loadDashboard();
+                setInterval(loadDashboard, 30000);
+            } else {
+                document.getElementById('loginError').textContent = 'Échec de connexion';
+            }
+        } catch (e) {
+            document.getElementById('loginError').textContent = 'Erreur de connexion';
+        }
+    }
+
+    function logout() {
+        token = '';
+        document.getElementById('dashboard').classList.add('hidden');
+        document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    async function loadDashboard() {
+        try {
+            // Load summary
+            const summaryRes = await fetch('http://localhost:8081/api/security/summary', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const summary = await summaryRes.json();
+
+            const threatEl = document.getElementById('threatLevel');
+            threatEl.textContent = summary.threat_level;
+            threatEl.className = 'number threat-' + summary.threat_level.toLowerCase();
+
+            document.getElementById('loginFailures').textContent = summary.login_failures;
+            document.getElementById('accessDenied').textContent = summary.access_denied;
+            document.getElementById('rateLimitHits').textContent = summary.rate_limit_hits;
+
+            // Load events
+            const eventsRes = await fetch('http://localhost:8081/api/security/events?hours=24', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const events = await eventsRes.json();
+
+            const tbody = document.getElementById('eventsTable');
+            tbody.innerHTML = events.map(e => `
+                <tr>
+                    <td>${new Date(e.createdAt).toLocaleString('fr-FR')}</td>
+                    <td class="event-${e.eventType}">${e.eventType}</td>
+                    <td>${e.username}</td>
+                    <td>${e.ipAddress || '-'}</td>
+                    <td>${e.details || '-'}</td>
+                    <td class="severity-${e.severity}">${e.severity}</td>
+                </tr>
+            `).join('');
+
+            if (events.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;">Aucun événement récent</td></tr>';
+            }
+
+        } catch (e) {
+            showToast('Erreur de chargement', '#ef4444');
+        }
+    }
+
+    // Login on Enter key
+    document.getElementById('password').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') login();
+    });
+</script>
+</body>
+</html>
