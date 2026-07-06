@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: gateway-service
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/sfa-realm
+          jwk-set-uri: http://localhost:8180/realms/sfa-realm/protocol/openid-connect/certs
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
