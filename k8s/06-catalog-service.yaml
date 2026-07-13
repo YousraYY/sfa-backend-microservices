@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-service
+  namespace: sfa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-service
+  template:
+    metadata:
+      labels:
+        app: catalog-service
+    spec:
+      containers:
+      - name: catalog-service
+        image: catalog-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8081
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: "docker"
+        # Database configuration
+        - name: SPRING_DATASOURCE_URL
+          value: "jdbc:postgresql://postgres:5432/catalog_db"
+        - name: SPRING_DATASOURCE_USERNAME
+          value: "postgres"
+        - name: SPRING_DATASOURCE_PASSWORD
+          value: "admin123"
+        # Kafka configuration
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka-service:9092"
+        - name: SPRING_KAFKA_CONSUMER_BOOTSTRAP_SERVERS
+          value: "kafka-service:9092"
+        - name: SPRING_KAFKA_PRODUCER_BOOTSTRAP_SERVERS
+          value: "kafka-service:9092"
+        # Keycloak security configuration
+        - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI
+          value: "http://keycloak:8080/realms/sfa-realm"
+        - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI
+          value: "http://keycloak:8080/realms/sfa-realm/protocol/openid-connect/certs"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1024Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-service
+  namespace: sfa
+spec:
+  selector:
+    app: catalog-service
+  ports:
+  - port: 8082
+    targetPort: 8082
+  type: ClusterIP

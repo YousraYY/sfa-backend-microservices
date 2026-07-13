@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sfa-backend
+  namespace: sfa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sfa-backend
+  template:
+    metadata:
+      labels:
+        app: sfa-backend
+    spec:
+      containers:
+      - name: sfa-backend
+        image: sfa-backend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8081
+        env:
+        # Override the Keycloak token URL with the internal service
+        - name: KEYCLOAK_TOKEN_URL
+          value: "http://keycloak:8080/realms/sfa-realm/protocol/openid-connect/token"
+        # Override the application.properties Keycloak settings
+        - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI
+          value: "http://keycloak:8080/realms/sfa-realm"
+        - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI
+          value: "http://keycloak:8080/realms/sfa-realm/protocol/openid-connect/certs"
+        # Database configuration
+        - name: SPRING_DATASOURCE_URL
+          value: "jdbc:postgresql://postgres:5432/sfa_db"
+        - name: SPRING_DATASOURCE_USERNAME
+          value: "postgres"
+        - name: SPRING_DATASOURCE_PASSWORD
+          value: "admin123"
+        # Kafka configuration
+        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka-service:9092"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1024Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sfa-backend
+  namespace: sfa
+spec:
+  selector:
+    app: sfa-backend
+  ports:
+  - port: 8081
+    targetPort: 8081
+  type: ClusterIP
