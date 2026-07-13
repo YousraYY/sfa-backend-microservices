@@ -1,6 +1,17 @@
-target/
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/.terraform.lock.hcl
+
+# IDE
 .idea/
 *.iml
-.vscode/
-*.log
-.env
+
+# Build
+target/
+*.class
+
+# OS
+.DS_Store
+Thumbs.db
