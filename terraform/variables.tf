@@ -5,13 +5,15 @@ variable "namespace" {
 
 variable "postgres_password" {
   description = "PostgreSQL admin password"
-  default     = "admin123"
+  type        = string
+  default     = ""
   sensitive   = true
 }
 
 variable "keycloak_admin_password" {
   description = "Keycloak admin password"
-  default     = "admin123"
+  type        = string
+  default     = ""
   sensitive   = true
 }
 

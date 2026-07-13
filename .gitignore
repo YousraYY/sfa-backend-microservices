@@ -1,7 +1,11 @@
-# Terraform
+# Terraform secrets
+terraform/terraform.tfvars
+terraform/*.tfvars
+
+# Terraform state files (contain plaintext secrets)
+terraform/terraform.tfstate
+terraform/terraform.tfstate.*
 terraform/.terraform/
-terraform/*.tfstate
-terraform/*.tfstate.*
 terraform/.terraform.lock.hcl
 
 # IDE
