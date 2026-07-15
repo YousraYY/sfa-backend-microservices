@@ -29,8 +29,9 @@ provider "keycloak" {
   client_id = "admin-cli"
   username  = "admin"
   password  = var.keycloak_admin_password
-  url       = "http://localhost:8080" # After port-forward
+  url       = "http://localhost:8080"
   tls_insecure_skip_verify = true
+  initial_login = false
 }
 
 # PostgreSQL provider — creates databases
