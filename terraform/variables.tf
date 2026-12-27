@@ -17,6 +17,13 @@ variable "keycloak_admin_password" {
   sensitive   = true
 }
 
+variable "demo_user_password" {
+  description = "Password for the local demo Keycloak user"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
 variable "keycloak_port" {
   description = "Keycloak external port"
   default     = 8080

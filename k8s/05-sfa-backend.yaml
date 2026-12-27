@@ -34,7 +34,10 @@ spec:
         - name: SPRING_DATASOURCE_USERNAME
           value: "postgres"
         - name: SPRING_DATASOURCE_PASSWORD
-          value: "CHANGE_ME_ADMIN_PASSWORD"
+          valueFrom:
+            secretKeyRef:
+              name: postgres-secret
+              key: POSTGRES_PASSWORD
         # Kafka configuration
         - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
           value: "kafka-service:9092"

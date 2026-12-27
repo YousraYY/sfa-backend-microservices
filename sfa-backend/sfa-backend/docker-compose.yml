@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: sfa_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: CHANGE_ME_ADMIN_PASSWORD
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     ports:
       - "5432:5432"
     volumes:

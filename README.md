@@ -78,7 +78,7 @@ Order created (sfa-backend)
 | Audit trail | Login, access-denied, and rate-limit events logged to DB |
 | Threat assessment | LOW / MEDIUM / HIGH based on 24h incident count |
 | Offline token support | 30-day refresh tokens for disconnected work |
-| Secret management | Kubernetes Secrets; Terraform variables marked `sensitive` and sourced from a gitignored `.tfvars` file, not hardcoded |
+| Secret management | Kubernetes Secrets / environment variables; local `.tfvars`, `k8s/01-secrets.yaml` and `.env` are gitignored; example files are committed instead |
 
 ---
 
@@ -134,6 +134,7 @@ cd sfa-backend
 cat > terraform/terraform.tfvars << 'EOF'
 postgres_password = "<choose-your-own-password>"
 keycloak_admin_password = "<choose-your-own-password>"
+demo_user_password = "<choose-your-own-password>"
 EOF
 
 # 2. Start Minikube & deploy
@@ -146,24 +147,26 @@ terraform apply
 ./port-forward.ps1
 ```
 
+> **Secrets:** copy `terraform/terraform.tfvars.example` to `terraform/terraform.tfvars` (gitignored), then set `KEYCLOAK_ADMIN_PASSWORD` and `SFA_DEMO_PASSWORD` in your environment before running `start-all.ps1`. Never commit the real values or `k8s/01-secrets.yaml`.
+
 ### Test the flow
 
 ```powershell
 # Get a JWT (Keycloak, forwarded to local 8080)
 $t = (Invoke-RestMethod -Uri "http://localhost:8080/realms/sfa-realm/protocol/openid-connect/token" `
   -Method Post -ContentType "application/x-www-form-urlencoded" `
-  -Body "client_id=sfa-mobile&username=demo&password=CHANGE_ME_DEMO_PASSWORD&grant_type=password").access_token
+  -Body "client_id=sfa-mobile&username=demo&password=$env:SFA_DEMO_PASSWORD&grant_type=password").access_token
 
 # Call the API through the Gateway (forwarded to local 8081)
 Invoke-RestMethod -Uri "http://localhost:8081/api/catalog/products" `
   -Headers @{Authorization="Bearer $t"}
 ```
 
-### Test user (local/demo only — not a production credential)
+### Test user (configured locally)
 
 | Username | Password | Roles |
 |---|---|---|
-| `demo` | `CHANGE_ME_DEMO_PASSWORD` | COMMERCIAL, MANAGER |
+| `demo` | value of `SFA_DEMO_PASSWORD` | COMMERCIAL, MANAGER |
 
 ---
 

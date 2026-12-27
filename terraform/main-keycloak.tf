@@ -53,7 +53,7 @@ resource "keycloak_user" "demo" {
   enabled        = true
 
   initial_password {
-    value     = "CHANGE_ME_DEMO_PASSWORD"
+    value     = var.demo_user_password
     temporary = false
   }
 

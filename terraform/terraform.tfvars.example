@@ -1,0 +1,4 @@
+# Copy to terraform/terraform.tfvars and fill locally. Never commit the real file.
+postgres_password       = "CHANGE_ME"
+keycloak_admin_password = "CHANGE_ME"
+demo_user_password      = "CHANGE_ME"

@@ -1,5 +1,11 @@
 # SFA Platform — Complete Startup Script
 
+$repoRoot = $PSScriptRoot
+$keycloakAdminPassword = $env:KEYCLOAK_ADMIN_PASSWORD
+$demoPassword = $env:SFA_DEMO_PASSWORD
+if (-not $keycloakAdminPassword) { throw 'Set KEYCLOAK_ADMIN_PASSWORD before running this script.' }
+if (-not $demoPassword) { throw 'Set SFA_DEMO_PASSWORD before running this script.' }
+
 Write-Host "  SFA Platform — Starting All Services" -ForegroundColor Cyan
 
 
@@ -11,18 +17,18 @@ minikube start --cpus=4 --memory=7g --driver=docker
 Write-Host "`n[2/6] Building Docker images..." -ForegroundColor Yellow
 & minikube docker-env --shell powershell | Invoke-Expression
 
-cd C:\Users\pcyou\projects\sfa-backend-microservices\sfa-backend\sfa-backend
+Set-Location (Join-Path $repoRoot 'sfa-backend\sfa-backend')
 docker build -t sfa-backend:latest .
 
-cd C:\Users\pcyou\projects\sfa-backend-microservices\catalog-service
+Set-Location (Join-Path $repoRoot 'catalog-service')
 docker build -t catalog-service:latest .
 
-cd C:\Users\pcyou\projects\sfa-backend-microservices\gateway-service
+Set-Location (Join-Path $repoRoot 'gateway-service')
 docker build -t gateway-service:latest .
 
 # 3. Deploy infrastructure (K8s resources only)
 Write-Host "`n[3/6] Deploying infrastructure with Terraform..." -ForegroundColor Yellow
-cd C:\Users\pcyou\Desktop\skibidensam\PFA\myproject\terraform
+Set-Location (Join-Path $repoRoot 'terraform')
 
 # Comment out Keycloak provider for first pass
 (Get-Content providers.tf) -replace 'provider "keycloak"', '# provider "keycloak"' | Set-Content providers.tf
@@ -45,7 +51,7 @@ Move-Item main-keycloak.tf.bak main-keycloak.tf -Force
 (Get-Content providers.tf) -replace '# provider "keycloak"', 'provider "keycloak"' | Set-Content providers.tf
 
 # Configure Keycloak (realm, client, users, roles)
-$body = @{client_id="admin-cli";username="admin";password="CHANGE_ME_ADMIN_PASSWORD";grant_type="password"}
+$body = @{client_id="admin-cli";username="admin";password=$keycloakAdminPassword;grant_type="password"}
 $at = (Invoke-RestMethod -Uri "http://localhost:8080/realms/master/protocol/openid-connect/token" -Method Post -ContentType "application/x-www-form-urlencoded" -Body $body).access_token
 
 Invoke-RestMethod -Uri "http://localhost:8080/admin/realms" -Method Post -Headers @{Authorization="Bearer $at"} -ContentType "application/json" -Body '{"realm":"sfa-realm","enabled":true}' 2>$null
@@ -53,7 +59,7 @@ $client = @{clientId="sfa-mobile";enabled=$true;publicClient=$true;directAccessG
 Invoke-RestMethod -Uri "http://localhost:8080/admin/realms/sfa-realm/clients" -Method Post -Headers @{Authorization="Bearer $at"} -ContentType "application/json" -Body $client 2>$null
 Invoke-RestMethod -Uri "http://localhost:8080/admin/realms/sfa-realm/roles" -Method Post -Headers @{Authorization="Bearer $at"} -ContentType "application/json" -Body '{"name":"COMMERCIAL"}' 2>$null
 Invoke-RestMethod -Uri "http://localhost:8080/admin/realms/sfa-realm/roles" -Method Post -Headers @{Authorization="Bearer $at"} -ContentType "application/json" -Body '{"name":"MANAGER"}' 2>$null
-$user = @{username="demo";email="demo@sfa.com";emailVerified=$true;enabled=$true;firstName="Demo";lastName="User";requiredActions=@();credentials=@(@{type="password";value="CHANGE_ME_DEMO_PASSWORD";temporary=$false})} | ConvertTo-Json -Depth 5
+$user = @{username="demo";email="demo@sfa.com";emailVerified=$true;enabled=$true;firstName="Demo";lastName="User";requiredActions=@();credentials=@(@{type="password";value=$demoPassword;temporary=$false})} | ConvertTo-Json -Depth 5
 Invoke-RestMethod -Uri "http://localhost:8080/admin/realms/sfa-realm/users" -Method Post -Headers @{Authorization="Bearer $at"} -ContentType "application/json" -Body $user 2>$null
 $demoUser = Invoke-RestMethod -Uri "http://localhost:8080/admin/realms/sfa-realm/users?username=demo" -Headers @{Authorization="Bearer $at"}
 $demoId = $demoUser[0].id
@@ -75,7 +81,7 @@ Write-Host "Keycloak configured!" -ForegroundColor Green
 # 6. Enable Ingress
 Write-Host "`n[6/6] Enabling Ingress..." -ForegroundColor Yellow
 minikube addons enable ingress 2>$null
-kubectl apply -f C:\Users\pcyou\Desktop\skibidensam\PFA\myproject\k8s\08-ingress.yaml
+kubectl apply -f (Join-Path $repoRoot 'k8s\08-ingress.yaml')
 
 # Done
 
@@ -87,8 +93,8 @@ Write-Host "  Terminal 1: kubectl -n sfa port-forward svc/keycloak 8080:8080" -F
 Write-Host "  Terminal 2: kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 9090:80" -ForegroundColor White
 Write-Host ""
 Write-Host "Test:" -ForegroundColor Cyan
-Write-Host '  $t = (Invoke-RestMethod -Uri "http://localhost:8080/realms/sfa-realm/protocol/openid-connect/token" -Method Post -ContentType "application/x-www-form-urlencoded" -Body "client_id=sfa-mobile&username=demo&password=CHANGE_ME_DEMO_PASSWORD&grant_type=password").access_token' -ForegroundColor White
+Write-Host '  $t = (Invoke-RestMethod -Uri "http://localhost:8080/realms/sfa-realm/protocol/openid-connect/token" -Method Post -ContentType "application/x-www-form-urlencoded" -Body "client_id=sfa-mobile&username=demo&password=<SFA_DEMO_PASSWORD>&grant_type=password").access_token' -ForegroundColor White
 Write-Host '  Invoke-RestMethod -Uri "http://localhost:9090/api/catalog/products" -Headers @{Authorization="Bearer $t"}' -ForegroundColor White
 Write-Host ""
-Write-Host "Login: demo / CHANGE_ME_DEMO_PASSWORD" -ForegroundColor Green
+Write-Host "Login: demo / <SFA_DEMO_PASSWORD>" -ForegroundColor Green
 Write-Host "API via Ingress: http://localhost:9090" -ForegroundColor Green

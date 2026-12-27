@@ -19,3 +19,9 @@ target/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local runtime secrets (never commit)
+terraform.tfvars
+terraform/*.tfvars
+k8s/01-secrets.yaml
+.env

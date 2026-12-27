@@ -18,15 +18,6 @@ output "catalog_url" {
   value       = "http://localhost:${var.catalog_port}"
 }
 
-output "test_user" {
-  description = "Test user credentials"
-  value = {
-    username = "testuser"
-    password = "CHANGE_ME_TEST_PASSWORD"
-  }
-  sensitive = true
-}
-
 output "port_forward_commands" {
   description = "Commands to access services locally"
   value = {
